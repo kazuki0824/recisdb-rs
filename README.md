@@ -12,6 +12,15 @@ recisdb-rs and b25-sys are more convenient Rust wrapper for libaribb25. recisdb 
 
 ---
 
+## 目次
+
+- [機能](#features)
+- [対応環境と機能](#対応環境と機能)
+- [インストール](#installation)
+- [使い方とチャンネル指定](#usage)
+- [ビルド](#build)
+- [ライセンス・著者・謝辞](#licence)
+
 ## Features
 
 - クロスプラットフォーム (BonDriver / キャラクタデバイス (chardev) / DVBv5 デバイスすべてに対応)
@@ -24,25 +33,64 @@ recisdb-rs and b25-sys are more convenient Rust wrapper for libaribb25. recisdb 
 - recisdb-rs: reads a bitstream from both character devices and BonDriver
 - b25-sys: a wrapper for libaribb25 written in Rust
 
+## 対応環境と機能
+
+以下は **現在のソース** の実装と [CI 設定](.github/workflows/rust.yml) に基づく一覧です。リリース済みバイナリの構成は版によって異なります。CI のビルド・テストは実機での受信確認を意味しません。実機確認の有無をこの表から推測しないでください。
+
+| OS | チューナー入力の実装 | CI のビルド・テスト対象 | 実機確認 |
+| --- | --- | --- | --- |
+| Linux | chardev、DVBv5（`dvb` feature が必要） | x86_64、arm64、`dvb` 有効 | チューナー・ドライバごとに異なる。CI では確認しない |
+| Windows | BonDriver（実験的） | MSVC x86_64 / x86 / arm64、MSYS2 MINGW64 x86_64、CLANG64 x86_64、CLANGARM64 arm64 | 限定的。すべての BonDriver や機種での動作は未確認 |
+| macOS | なし（ファイルのデコードのみ） | macos-15、decode-only と PCSC リンクも確認 | チューナー入力は非対応 |
+
+Windows の CI は上記のほか、UCRT64 および MSYS2 なしの GNU を非サポートの互換性確認として実行します。macOS CI のアーキテクチャはランナーの構成を参照してください。
+
+| コマンド | Linux | Windows | macOS | 概要 |
+| --- | --- | --- | --- | --- |
+| `checksignal` | 実装 | 実装 | 非対応 | 選局して信号レベルを表示 |
+| `tune` | 実装 | 実装 | 非対応 | 選局して TS を出力 |
+| `decode` | 実装 | 実装 | 実装 | TS の ARIB STD-B25 デコード |
+| `enumerate` | 非対応 | 実装 | 非対応 | 指定した BonDriver のチャンネル空間を列挙 |
+
+`checksignal` の Windows 実装は BonDriver の `GetSignalLevel()` を使用します。値の意味・動作は BonDriver に依存します。CI は実機や BonDriver による受信を保証しません。
+
+| 入力・方式 | Linux chardev | Linux DVBv5 | Windows BonDriver | macOS |
+| --- | --- | --- | --- | --- |
+| ISDB-T / ISDB-S | 実装 | 実装（`dvb`） | 実装（BonDriver の空間・チャンネル番号） | 非対応 |
+| ISDB-C / J.83 Annex B | 実装（対応ドライバが必要） | 非対応 | BonDriver 側で対応する場合に空間・チャンネル番号を指定 | 非対応 |
+| TS ファイル / 標準入力のデコード | 実装 | 実装 | 実装 | 実装 |
+
+表の「実装」はコード上の対応を表し、すべての機種・放送・組み合わせでの動作確認を意味しません。
+
+### Cargo features
+
+| feature | 既定 | 内容 |
+| --- | --- | --- |
+| `bg-runtime` | 有効 | bindgen の libclang 動的ロード |
+| `prioritized_card_reader` | 有効 | カードリーダー指定に対応 |
+| `dvb` | 無効 | Linux DVBv5 入力を追加 |
+| `bg-static` | 無効 | bindgen の libclang 静的リンク |
+| `crypto` | 無効 | キー指定による暗号処理を有効化。既定の `prioritized_card_reader` と併用不可 |
+
+`crypto` を使う場合は `--no-default-features --features bg-runtime,crypto` のように既定 feature を無効化します。`dvb` も必要なら追加してください。`--key0` / `--key1` は両方指定します。
+
 ## Installation
 
-[Releases](https://github.com/kazuki0824/recisdb-rs/releases) に Ubuntu 20.04 以降向けの Debian パッケージ (.deb) と、Windows (x64) 向けの実行ファイル (.exe) を用意しています。  
+[Releases](https://github.com/kazuki0824/recisdb-rs/releases) から使用する OS・CPU に合うファイルを取得してください。リリースごとに添付ファイルが異なるため、対象ページでファイル名と対応環境を確認してください。1.3.2 は 1.3.1 の公開失敗を解消したリリースです。
 
-Linux では、下記のコマンドで recisdb をインストールできます。  
-以下は v1.2.4 をインストールする例です。依存パッケージは自動的にインストールされます。
+- Linux: Ubuntu 20.04 ベースでビルドした amd64 / arm64 の Debian パッケージ。DVB 対応を含みます。
+- Windows: MSVC 向け実行ファイル。使用する Windows の CPU アーキテクチャと BonDriver DLL のビット数を合わせてください。
+- macOS: Apple silicon (arm64) 向けの decode-only 実行ファイル。
+- RPM パッケージは現時点で提供していません。
+
+Debian / Ubuntu ではダウンロードしたファイル名を指定してインストールします。
 
 ```bash
-# x86_64 環境
-wget https://github.com/kazuki0824/recisdb-rs/releases/download/1.2.4/recisdb_1.2.4-1_amd64.deb
-sudo apt install ./recisdb_1.2.4-1_amd64.deb
-rm ./recisdb_1.2.4-1_amd64.deb
-
-# arm64 環境
-wget https://github.com/kazuki0824/recisdb-rs/releases/download/1.2.4/recisdb_1.2.4-1_arm64.deb
-sudo apt install ./recisdb_1.2.4-1_arm64.deb
-rm ./recisdb_1.2.4-1_arm64.deb
+# ダウンロードした .deb のファイル名を指定
+sudo apt install ./recisdb_*.deb
 ```
-Windows では `recisdb.exe` をダウンロードし、適当なフォルダに配置してください。
+
+Windows は実行ファイルを任意のフォルダに配置し、macOS は実行権限を付けて使用します。通常のカードを使用したデコードには対応するカードリーダーとカードが必要です。Linux では PC/SC サービスの設定とデバイスのアクセス権も確認してください。
 
 ---
 
@@ -83,6 +131,12 @@ recisdb tune [OPTIONS] --device <CANONICAL_PATH> --channel <CHANNEL> <OUTPUT>
 `recisdb decode` : 指定された入力ファイルを ARIB STD-B25 に基づきデコードし、指定された出力先に TS データを書き出します。  
 ```bash
 recisdb decode [OPTIONS] --input <file> <OUTPUT>
+```
+
+`recisdb enumerate`（Windows）: BonDriver の指定した空間のチャンネルを列挙します。
+
+```powershell
+recisdb.exe enumerate --device .\BonDriver_mirakc.dll --space 0
 ```
 
 詳しいオプションは `recisdb --help` / `recisdb <SUBCOMMAND> --help` を参照してください。
@@ -189,7 +243,7 @@ Windows では、BonDriver のファイルパスと、BonDriver 上のチャン�
 > [!WARNING]  
 > **Windows (BonDriver) 対応は実験的なものであり、動作検証はあまり行われていません。**  
 > **このため、一部の BonDriver やチューナーでは正常に動作しない可能性があります。**  
-> また、現時点では Windows 版には `recisdb checksignal` は実装されていません。
+> `checksignal` は BonDriver の `GetSignalLevel()` を使用します。
 
 #### Examples
 
@@ -197,8 +251,8 @@ Windows では、BonDriver のファイルパスと、BonDriver 上のチャン�
 # BonDriver_mirakc.dll をオープンし、チャンネル空間番号:0 / チャンネル通し番号:8 を選局し、録画データを recorded.m2ts に保存
 recisdb.exe tune --device .\BonDriver_mirakc.dll -c 0-8 -t 20 recorded.m2ts
 
-# スクランブル解除されていない %USERPROFILE%\Desktop\scrambled.m2ts をスクランブル解除し、descrambled.m2ts に保存
-recisdb.exe decode -i %USERPROFILE%\Desktop\scrambled.m2ts .\descrambled.m2ts
+# スクランブル解除されていない $env:USERPROFILE\Desktop\scrambled.m2ts をスクランブル解除し、descrambled.m2ts に保存
+recisdb.exe decode -i $env:USERPROFILE\Desktop\scrambled.m2ts .\descrambled.m2ts
 ```
 
 ---
@@ -262,11 +316,33 @@ target/release/recisdb decode -i scrambled.m2ts descrambled.m2ts
 
 ### Windows (MSVC)
 
-執筆中…
+Visual Studio Build Tools の「C++ によるデスクトップ開発」（対象アーキテクチャのコンパイラ・Windows SDK を含む）、LLVM/Clang（libclang を含む）、CMake、Git、[Rustup](https://www.rust-lang.org/ja/tools/install) の stable MSVC ツールチェーンを用意します。各ツールが PATH から利用できる PowerShell で実行してください。以下は x86_64 の例です。
 
-### Windows (MSYS MinGW)
+```powershell
+git clone --recursive https://github.com/kazuki0824/recisdb-rs.git
+cd recisdb-rs
+rustup target add x86_64-pc-windows-msvc
+$env:RUSTFLAGS = '-C target-feature=+crt-static'
+cargo build --workspace --release --target x86_64-pc-windows-msvc
+cargo test --workspace --target x86_64-pc-windows-msvc
+```
 
-執筆中…
+実行ファイルは `target/x86_64-pc-windows-msvc/release/recisdb.exe` です。CI では `i686-pc-windows-msvc` と `aarch64-pc-windows-msvc` も対象です。各ターゲットの Rust 標準ライブラリと対応する MSVC ツールを用意してください。
+
+### Windows (MSYS2 MinGW)
+
+[MSYS2](https://www.msys2.org/) をインストールして更新し、**MINGW64** シェルを開きます。Rustup の stable ツールチェーンをインストールし、`cargo` と `rustup` が PATH にあることを確認します。以下は CI の MINGW64 / x86_64 GNU 構成に対応する例です。
+
+```bash
+pacman -S --needed git mingw-w64-x86_64-toolchain mingw-w64-x86_64-clang mingw-w64-x86_64-cmake ninja
+rustup target add x86_64-pc-windows-gnu
+git clone --recursive https://github.com/kazuki0824/recisdb-rs.git
+cd recisdb-rs
+cargo build --workspace --release --target x86_64-pc-windows-gnu
+cargo test --workspace --target x86_64-pc-windows-gnu
+```
+
+実行ファイルは `target/x86_64-pc-windows-gnu/release/recisdb.exe` です。実行時に必要な MinGW の DLL も利用可能にしてください。CI は CLANG64 / CLANGARM64 の gnullvm ターゲットも検査しています。これらの環境のパッケージや `RUSTFLAGS` は [CI 設定](.github/workflows/rust.yml) を参照してください。UCRT64 と MSYS2 なしの GNU は互換性確認のみです。
 
 ---
 
