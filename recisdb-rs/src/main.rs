@@ -98,6 +98,14 @@ mod tests {
     }
 
     #[test]
+    fn normal_completion_preserves_actual_bytes_when_length_differs() {
+        let pb = ProgressBar::new(100);
+        finish_progress(&pb, &StreamExitType::Success(30));
+        assert!(pb.is_finished());
+        assert_eq!(pb.position(), 30);
+    }
+
+    #[test]
     fn interruption_keeps_partial_progress() {
         let pb = ProgressBar::new(100);
         finish_progress(&pb, &StreamExitType::Interrupted(30));
