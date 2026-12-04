@@ -43,14 +43,14 @@ recisdb-rs and b25-sys are more convenient Rust wrapper for libaribb25. recisdb 
 | Windows | BonDriver（実験的） | MSVC x86_64 / x86 / arm64、MSYS2 MINGW64 x86_64、CLANG64 x86_64、CLANGARM64 arm64 |
 | macOS | なし | macos-15、デコード専用構成と PC/SC リンクを確認 |
 
-Windows の CI は上記のほか、UCRT64 および MSYS2 なしの GNU を非サポートの互換性確認として実行します。macOS CI のアーキテクチャはランナーの構成を参照してください。
+Windows の CI は上記のほか、UCRT64 および MSYS2 なしの GNU を非サポートの互換性確認として実行します。
 
 | コマンド | Linux | Windows | macOS | 概要 |
 | --- | --- | --- | --- | --- |
 | `checksignal` | 実装 | 実装 | 非対応 | 選局して信号レベルを表示 |
 | `tune` | 実装 | 実装 | 非対応 | 選局して TS を出力 |
 | `decode` | 実装 | 実装 | 実装 | TS ファイルまたは標準入力の ARIB STD-B25 デコード |
-| `enumerate` | 非対応 | 実装 | 非対応 | BonDriver の指定した空間にあるチャンネル名を列挙 |
+| `enumerate` | 非対応 | 実装 | 非対応 | 指定したチャンネル空間の名前とチャンネル名を列挙 |
 
 | 放送方式 | Linux chardev | Linux DVBv5 | Windows BonDriver | macOS |
 | --- | --- | --- | --- | --- |
@@ -67,8 +67,6 @@ Windows の CI は上記のほか、UCRT64 および MSYS2 なしの GNU を非�
 | `bg-static` | 無効 | bindgen の libclang 静的リンク |
 | `crypto` | 無効 | キー指定による暗号処理を有効化。既定の `prioritized_card_reader` と併用不可 |
 
-`crypto` を使う場合は `--no-default-features --features bg-runtime,crypto` のように既定 feature を無効化します。`dvb` も必要なら追加してください。`--key0` / `--key1` は両方指定します。
-
 ## Installation
 
 [Releases](https://github.com/kazuki0824/recisdb-rs/releases) から、使用する OS・CPU に合うファイルを取得してください。添付ファイルはリリースごとに異なります。
@@ -77,10 +75,10 @@ Windows の CI は上記のほか、UCRT64 および MSYS2 なしの GNU を非�
 - Windows: MSVC 向け実行ファイル `recisdb-<target>.exe`。BonDriver を使う場合は、DLL と同じアーキテクチャ（x86 / x86_64 / arm64）の実行ファイルを選んでください。
 - macOS: Apple silicon (arm64) 向けの decode-only 実行ファイル。
 
-Debian / Ubuntu では、ダウンロードしたファイル名を指定してインストールします。以下は 1.3.2 の amd64 版の例です。
+Debian / Ubuntu では、CPU に合う Debian パッケージをダウンロードし、実際のファイル名を指定してインストールします（下記の `ファイル名.deb` は置き換えてください）。
 
 ```bash
-sudo apt install ./recisdb_1.3.2-1_amd64.deb
+sudo apt install ./ファイル名.deb
 ```
 
 Windows の使用例では、実行ファイルを `recisdb.exe` に改名し、PATH の通ったフォルダに配置しています。macOS では実行権限を付けてください。通常のカードを使用したデコードには対応するカードリーダーとカードが必要です。Linux では PC/SC サービスの設定とデバイスのアクセス権も確認してください。
@@ -120,7 +118,7 @@ recisdb tune [OPTIONS] --device <CANONICAL_PATH> --channel <CHANNEL> <OUTPUT>
 recisdb decode [OPTIONS] --input <file> <OUTPUT>
 ```
 
-`recisdb enumerate`（Windows）: BonDriver の指定した空間のチャンネルを列挙します。
+`recisdb enumerate`（Windows）: BonDriver の指定したチャンネル空間の名前に続き、チャンネル名を最大 31 件表示します。
 
 ```powershell
 recisdb.exe enumerate --device .\BonDriver_mirakc.dll --space 0
@@ -230,7 +228,7 @@ Windows では、BonDriver のファイルパスと、BonDriver 上のチャン�
 > [!WARNING]  
 > **Windows (BonDriver) 対応は実験的なものであり、動作検証はあまり行われていません。**  
 > **このため、一部の BonDriver やチューナーでは正常に動作しない可能性があります。**  
-> `checksignal` が表示する信号レベルは BonDriver の `GetSignalLevel()` の戻り値で、単位はドライバに依存します。
+> `checksignal` は BonDriver の `GetSignalLevel()` の戻り値に `dB` を付けて表示しますが、実際の単位はドライバに依存します。
 
 #### Examples
 
@@ -329,7 +327,7 @@ cargo build --workspace --release --target x86_64-pc-windows-gnu
 cargo test --workspace --target x86_64-pc-windows-gnu
 ```
 
-実行ファイルは `target/x86_64-pc-windows-gnu/release/recisdb.exe` です。実行時に必要な MinGW の DLL も利用可能にしてください。CI は CLANG64 / CLANGARM64 の gnullvm ターゲットも検査しています。これらの環境のパッケージや `RUSTFLAGS` は [CI 設定](.github/workflows/rust.yml) を参照してください。UCRT64 と MSYS2 なしの GNU は互換性確認のみです。
+実行ファイルは `target/x86_64-pc-windows-gnu/release/recisdb.exe` です。実行時に必要な MinGW の DLL も利用可能にしてください。CLANG64 / CLANGARM64 のビルド設定は [CI 設定](.github/workflows/rust.yml) を参照してください。
 
 ---
 
