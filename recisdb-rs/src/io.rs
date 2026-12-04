@@ -240,8 +240,38 @@ mod tests {
 
     #[test]
     fn pass_through_signal_preserves_processed_bytes() {
-        let mut stream = pass_through(&[4, 5], true);
-        stream.amt = 3;
+        let mut stream = pass_through(&[], false);
+        stream.i = Box::new(BufReader::with_capacity(
+            3,
+            AllowStdIo::new(Cursor::new(vec![1, 2, 3, 4, 5])),
+        ));
+        let mut cx = Context::from_waker(futures_util::task::noop_waker_ref());
+        assert!(Pin::new(&mut stream).poll(&mut cx).is_pending());
+        assert_eq!(stream.amt, 3);
+
+        stream.abort.store(true, Ordering::Relaxed);
         assert_eq!(block_on(stream).unwrap(), StreamCompletion::Interrupted(3));
+    }
+
+    #[test]
+    fn pass_through_flush_error_is_propagated() {
+        struct FlushError;
+
+        impl Write for FlushError {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Err(io::ErrorKind::BrokenPipe.into())
+            }
+        }
+
+        let mut stream = pass_through(&[1, 2, 3, 4], false);
+        stream.o = AllowStdIo::new(Box::new(FlushError) as Box<dyn Write>);
+        assert_eq!(
+            block_on(stream).unwrap_err().kind(),
+            io::ErrorKind::BrokenPipe
+        );
     }
 }
