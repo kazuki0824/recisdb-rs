@@ -75,4 +75,4 @@ assets = [
 ]
 
 [package.metadata.generate-rpm.requires]
-pcsc-lite-libs = ""
+pcsc-lite-libs = "*"
