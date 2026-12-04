@@ -268,7 +268,6 @@ cd recisdb-rs
 sudo apt install -y build-essential libclang-dev cmake libdvbv5-dev libpcsclite-dev libudev-dev pkg-config
 
 # ビルド
-## -F dvb を指定すると libdvbv5 経由での DVB デバイスの操作がサポートされる
 cargo build -F dvb --release
 
 # インストール
@@ -312,11 +311,11 @@ cargo build --workspace --release --target x86_64-pc-windows-msvc
 cargo test --workspace --target x86_64-pc-windows-msvc
 ```
 
-実行ファイルは `target/x86_64-pc-windows-msvc/release/recisdb.exe` です。CI では `i686-pc-windows-msvc` と `aarch64-pc-windows-msvc` も対象です。各ターゲットの Rust 標準ライブラリと対応する MSVC ツールを用意してください。
+実行ファイルは `target/x86_64-pc-windows-msvc/release/recisdb.exe` です。他のアーキテクチャでは、ターゲットを `i686-pc-windows-msvc` または `aarch64-pc-windows-msvc` に置き換え、対応する Rust 標準ライブラリと MSVC ツールを用意してください。
 
 ### Windows (MSYS2 MinGW)
 
-[MSYS2](https://www.msys2.org/) をインストールして更新し、**MINGW64** シェルを開きます。Rustup の stable ツールチェーンをインストールし、`cargo` と `rustup` が PATH にあることを確認します。以下は CI の MINGW64 / x86_64 GNU 構成に対応する例です。
+[MSYS2](https://www.msys2.org/) をインストールして更新し、**MINGW64** シェルを開きます。Rustup の stable ツールチェーンをインストールし、`cargo` と `rustup` が PATH にあることを確認します。以下は x86_64 の例です。
 
 ```bash
 pacman -S --needed git mingw-w64-x86_64-toolchain mingw-w64-x86_64-clang mingw-w64-x86_64-cmake ninja
