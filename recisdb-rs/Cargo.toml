@@ -66,3 +66,12 @@ assets = [
     ["target/release/recisdb", "usr/bin/", "755"],
     ["../README.md", "usr/share/doc/recisdb/README", "644"]
 ]
+
+[package.metadata.generate-rpm]
+assets = [
+    { source = "target/release/recisdb", dest = "/usr/bin/recisdb", mode = "755" },
+    { source = "../README.md", dest = "/usr/share/doc/recisdb/README", mode = "644", doc = true },
+]
+
+[package.metadata.generate-rpm.requires]
+pcsc-lite-libs = ""

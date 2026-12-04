@@ -81,6 +81,8 @@ Debian / Ubuntu では、CPU に合う Debian パッケージをダウンロー�
 sudo apt install ./ファイル名.deb
 ```
 
+Fedora 43・AlmaLinux 10 の x86_64 / aarch64 向けには、[Releases](https://github.com/kazuki0824/recisdb-rs/releases) の同じアーキテクチャの RPM をダウンロードし、`sudo dnf install ./recisdb-*.rpm` でインストールできます。依存パッケージは dnf が解決します。AlmaLinux では CRB リポジトリを有効にしてください（`libdvbv5` が含まれます）。
+
 Windows の使用例では、実行ファイルを `recisdb.exe` に改名し、PATH の通ったフォルダに配置しています。macOS では実行権限を付けてください。通常のカードを使用したデコードには対応するカードリーダーとカードが必要です。Linux では PC/SC サービスの設定とデバイスのアクセス権も確認してください。
 
 ---

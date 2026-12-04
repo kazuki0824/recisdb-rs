@@ -196,6 +196,58 @@ jobs:
           name: build-deb-${{ matrix.os }}
           path: ./artifacts/*
 
+  release_rpm_executable:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.sha }}
+          submodules: recursive
+      - name: Build RPM and run host tests on AlmaLinux 10
+        run: |
+          docker build -f .github/workflows/Dockerfile.rpm -t recisdb:rpm-build .github/workflows
+          mkdir -p artifacts
+          docker run --rm -v "$PWD:/work" -w /work recisdb:rpm-build bash -euo pipefail -c '
+            cargo test --workspace -F dvb
+            cargo build --release -p recisdb -F dvb
+            cargo generate-rpm -p recisdb
+            cp target/generate-rpm/*.rpm artifacts/
+            test "$(rpm -qp --qf "%{ARCH}" artifacts/*.rpm)" = "$(uname -m)"
+            rpm -qp --requires artifacts/*.rpm | tee artifacts/rpm-requires.txt
+            grep -F "libdvbv5.so.0" artifacts/rpm-requires.txt
+            grep -F "pcsc-lite-libs" artifacts/rpm-requires.txt
+            grep -F "libc.so.6(GLIBC_" artifacts/rpm-requires.txt
+          '
+      - name: Check fresh installs on AlmaLinux 10 and Fedora 43
+        run: |
+          for image in almalinux:10 fedora:43; do
+            docker run --rm -v "$PWD/artifacts:/packages:ro" "$image" bash -euo pipefail -c '
+              dnf -y install /packages/*.rpm
+              rpm -q recisdb
+              rpm -ql recisdb | grep -Fx /usr/bin/recisdb
+              rpm -ql recisdb | grep -Fx /usr/share/doc/recisdb/README
+              rpm -q --whatprovides "libdvbv5.so.0()(64bit)"
+              rpm -q --whatprovides "libpcsclite.so.1()(64bit)"
+              rpm -q --whatprovides "libudev.so.1()(64bit)"
+              ! ldd /usr/bin/recisdb | grep "not found"
+              /usr/bin/recisdb --help
+              dnf -y remove recisdb
+              ! rpm -q recisdb
+              test ! -e /usr/bin/recisdb
+            '
+          done
+      - name: Upload RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-rpm-${{ matrix.os }}
+          path: ./artifacts/*.rpm
+
   release_windows_exe:
     needs: validate
     runs-on: windows-latest
@@ -273,7 +325,7 @@ jobs:
   release:
     name: Prepare and publish release assets
     runs-on: ubuntu-latest
-    needs: [validate, release_deb_executable, release_windows_exe, release_macos_executable]
+    needs: [validate, release_deb_executable, release_rpm_executable, release_windows_exe, release_macos_executable]
     permissions:
       contents: write
 
