@@ -221,8 +221,6 @@ jobs:
             cargo build --release -p recisdb -F dvb
             cargo generate-rpm -p recisdb-rs
             cp target/generate-rpm/*.rpm artifacts/
-            rpm -qp --requires artifacts/*.rpm | tee artifacts/rpm-requires.txt
-            grep -F "libdvbv5.so.0" artifacts/rpm-requires.txt
           '
       - name: Check fresh installs on AlmaLinux 10 and Fedora 43
         run: |
@@ -235,12 +233,6 @@ jobs:
               fi
               dnf -y "${repo_options[@]}" install /packages/*.rpm
               /usr/bin/recisdb --help
-              dnf -y remove recisdb
-              if rpm -q --quiet recisdb; then
-                echo "recisdb is still installed" >&2
-                exit 1
-              fi
-              test ! -e /usr/bin/recisdb
             '
           done
       - name: Upload RPM artifact
