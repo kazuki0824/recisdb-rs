@@ -1,6 +1,9 @@
 name: Release
 
 on:
+  pull_request:
+    branches:
+      - master
   push:
     branches:
       - master
@@ -159,6 +162,7 @@ jobs:
           fi
 
   release_deb_executable:
+    if: github.event_name != 'pull_request'
     needs: validate
     strategy:
       fail-fast: false
@@ -196,7 +200,50 @@ jobs:
           name: build-deb-${{ matrix.os }}
           path: ./artifacts/*
 
+  release_rpm_executable:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.sha }}
+          submodules: recursive
+      - name: Build RPM on AlmaLinux 10
+        run: |
+          docker build -f .github/workflows/Dockerfile.rpm -t recisdb:rpm-build .github/workflows
+          mkdir -p artifacts
+          docker run --rm -v "$PWD:/work" -w /work recisdb:rpm-build bash -euo pipefail -c '
+            cargo build --release -p recisdb -F dvb
+            cargo generate-rpm -p recisdb-rs
+            cp target/generate-rpm/*.rpm artifacts/
+          '
+      - name: Check fresh installs on AlmaLinux 10 and Fedora 43
+        run: |
+          for image in almalinux:10 fedora:43; do
+            docker run --rm -v "$PWD/artifacts:/packages:ro" "$image" bash -euo pipefail -c '
+              source /etc/os-release
+              repo_options=()
+              if [[ "$ID" == almalinux ]]; then
+                repo_options+=(--enablerepo=crb)
+              fi
+              dnf -y "${repo_options[@]}" install /packages/*.rpm
+              /usr/bin/recisdb --help
+            '
+          done
+      - name: Upload RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-rpm-${{ matrix.os }}
+          path: ./artifacts/*.rpm
+          if-no-files-found: error
+
   release_windows_exe:
+    if: github.event_name != 'pull_request'
     needs: validate
     runs-on: windows-latest
     strategy:
@@ -239,6 +286,7 @@ jobs:
 
 
   release_macos_executable:
+    if: github.event_name != 'pull_request'
     needs: validate
     runs-on: macos-14
     steps:
@@ -272,8 +320,9 @@ jobs:
 
   release:
     name: Prepare and publish release assets
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    needs: [validate, release_deb_executable, release_windows_exe, release_macos_executable]
+    needs: [validate, release_deb_executable, release_rpm_executable, release_windows_exe, release_macos_executable]
     permissions:
       contents: write
 

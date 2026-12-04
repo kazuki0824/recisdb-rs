@@ -1,0 +1,18 @@
+FROM almalinux:10
+
+RUN dnf -y install almalinux-release-devel && \
+    dnf -y --enablerepo=crb --enablerepo=devel install \
+        clang \
+        cmake \
+        curl \
+        gcc-c++ \
+        git \
+        libdvbv5-devel \
+        pcsc-lite-devel \
+        pkgconf-pkg-config \
+        rpm-build \
+        systemd-devel && \
+    dnf clean all
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain stable -y && \
+    /root/.cargo/bin/cargo install cargo-generate-rpm --version 0.21.1 --locked
+ENV PATH="/root/.cargo/bin:${PATH}"
