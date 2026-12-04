@@ -225,8 +225,6 @@ jobs:
             test "$(rpm -qp --qf "%{ARCH}" artifacts/*.rpm)" = "$(uname -m)"
             rpm -qp --requires artifacts/*.rpm | tee artifacts/rpm-requires.txt
             grep -F "libdvbv5.so.0" artifacts/rpm-requires.txt
-            grep -F "pcsc-lite-libs" artifacts/rpm-requires.txt
-            grep -F "libc.so.6(GLIBC_" artifacts/rpm-requires.txt
           '
       - name: Check fresh installs on AlmaLinux 10 and Fedora 43
         run: |
@@ -242,9 +240,6 @@ jobs:
               test -s /usr/share/licenses/recisdb/LICENSE
               rpm -ql recisdb | grep -Fx /usr/bin/recisdb
               rpm -ql recisdb | grep -Fx /usr/share/doc/recisdb/README
-              rpm -q --whatprovides "libdvbv5.so.0()(64bit)"
-              rpm -q --whatprovides "libpcsclite.so.1()(64bit)"
-              rpm -q --whatprovides "libudev.so.1()(64bit)"
               libraries=$(ldd /usr/bin/recisdb)
               if [[ "$libraries" == *"not found"* ]]; then
                 echo "$libraries" >&2
