@@ -68,9 +68,11 @@ assets = [
 ]
 
 [package.metadata.generate-rpm]
+license = "GPL-3.0-only"
 assets = [
     { source = "target/release/recisdb", dest = "/usr/bin/recisdb", mode = "755" },
     { source = "../README.md", dest = "/usr/share/doc/recisdb/README", mode = "644", doc = true },
+    { source = "LICENSE", dest = "/usr/share/licenses/recisdb/LICENSE", mode = "644" },
 ]
 
 [package.metadata.generate-rpm.requires]
