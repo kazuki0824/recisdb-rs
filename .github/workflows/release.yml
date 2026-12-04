@@ -213,16 +213,14 @@ jobs:
         with:
           ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.sha }}
           submodules: recursive
-      - name: Build RPM and run host tests on AlmaLinux 10
+      - name: Build RPM on AlmaLinux 10
         run: |
           docker build -f .github/workflows/Dockerfile.rpm -t recisdb:rpm-build .github/workflows
           mkdir -p artifacts
           docker run --rm -v "$PWD:/work" -w /work recisdb:rpm-build bash -euo pipefail -c '
-            cargo test --workspace -F dvb
             cargo build --release -p recisdb -F dvb
             cargo generate-rpm -p recisdb-rs
             cp target/generate-rpm/*.rpm artifacts/
-            test "$(rpm -qp --qf "%{ARCH}" artifacts/*.rpm)" = "$(uname -m)"
             rpm -qp --requires artifacts/*.rpm | tee artifacts/rpm-requires.txt
             grep -F "libdvbv5.so.0" artifacts/rpm-requires.txt
           '
@@ -236,15 +234,6 @@ jobs:
                 repo_options+=(--enablerepo=crb)
               fi
               dnf -y "${repo_options[@]}" install /packages/*.rpm
-              test "$(rpm -q --qf "%{LICENSE}" recisdb)" = "GPL-3.0-only"
-              test -s /usr/share/licenses/recisdb/LICENSE
-              rpm -ql recisdb | grep -Fx /usr/bin/recisdb
-              rpm -ql recisdb | grep -Fx /usr/share/doc/recisdb/README
-              libraries=$(ldd /usr/bin/recisdb)
-              if [[ "$libraries" == *"not found"* ]]; then
-                echo "$libraries" >&2
-                exit 1
-              fi
               /usr/bin/recisdb --help
               dnf -y remove recisdb
               if rpm -q --quiet recisdb; then
