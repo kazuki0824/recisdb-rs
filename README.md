@@ -35,13 +35,13 @@ recisdb-rs and b25-sys are more convenient Rust wrapper for libaribb25. recisdb 
 
 ## 対応環境と機能
 
-以下は **現在のソース** の実装と [CI 設定](.github/workflows/rust.yml) に基づく一覧です。リリース済みバイナリの構成は版によって異なります。CI のビルド・テストは実機での受信確認を意味しません。実機確認の有無をこの表から推測しないでください。
+下表は現在のソースに基づきます。[CI](.github/workflows/rust.yml) ではビルドとテストを実行しますが、実機での受信は確認していません。
 
-| OS | チューナー入力の実装 | CI のビルド・テスト対象 | 実機確認 |
-| --- | --- | --- | --- |
-| Linux | chardev、DVBv5（`dvb` feature が必要） | x86_64、arm64、`dvb` 有効 | チューナー・ドライバごとに異なる。CI では確認しない |
-| Windows | BonDriver（実験的） | MSVC x86_64 / x86 / arm64、MSYS2 MINGW64 x86_64、CLANG64 x86_64、CLANGARM64 arm64 | 限定的。すべての BonDriver や機種での動作は未確認 |
-| macOS | なし（ファイルのデコードのみ） | macos-15、decode-only と PCSC リンクも確認 | チューナー入力は非対応 |
+| OS | チューナー入力の実装 | CI のビルド・テスト対象 |
+| --- | --- | --- |
+| Linux | chardev、DVBv5（`dvb` feature が必要） | x86_64、arm64、`dvb` 有効 |
+| Windows | BonDriver（実験的） | MSVC x86_64 / x86 / arm64、MSYS2 MINGW64 x86_64、CLANG64 x86_64、CLANGARM64 arm64 |
+| macOS | なし | macos-15、デコード専用構成と PC/SC リンクを確認 |
 
 Windows の CI は上記のほか、UCRT64 および MSYS2 なしの GNU を非サポートの互換性確認として実行します。macOS CI のアーキテクチャはランナーの構成を参照してください。
 
@@ -49,18 +49,13 @@ Windows の CI は上記のほか、UCRT64 および MSYS2 なしの GNU を非�
 | --- | --- | --- | --- | --- |
 | `checksignal` | 実装 | 実装 | 非対応 | 選局して信号レベルを表示 |
 | `tune` | 実装 | 実装 | 非対応 | 選局して TS を出力 |
-| `decode` | 実装 | 実装 | 実装 | TS の ARIB STD-B25 デコード |
-| `enumerate` | 非対応 | 実装 | 非対応 | 指定した BonDriver のチャンネル空間を列挙 |
+| `decode` | 実装 | 実装 | 実装 | TS ファイルまたは標準入力の ARIB STD-B25 デコード |
+| `enumerate` | 非対応 | 実装 | 非対応 | BonDriver の指定した空間にあるチャンネル名を列挙 |
 
-`checksignal` の Windows 実装は BonDriver の `GetSignalLevel()` を使用します。値の意味・動作は BonDriver に依存します。CI は実機や BonDriver による受信を保証しません。
-
-| 入力・方式 | Linux chardev | Linux DVBv5 | Windows BonDriver | macOS |
+| 放送方式 | Linux chardev | Linux DVBv5 | Windows BonDriver | macOS |
 | --- | --- | --- | --- | --- |
 | ISDB-T / ISDB-S | 実装 | 実装（`dvb`） | 実装（BonDriver の空間・チャンネル番号） | 非対応 |
 | ISDB-C / J.83 Annex B | 実装（対応ドライバが必要） | 非対応 | BonDriver 側で対応する場合に空間・チャンネル番号を指定 | 非対応 |
-| TS ファイル / 標準入力のデコード | 実装 | 実装 | 実装 | 実装 |
-
-表の「実装」はコード上の対応を表し、すべての機種・放送・組み合わせでの動作確認を意味しません。
 
 ### Cargo features
 
@@ -76,21 +71,19 @@ Windows の CI は上記のほか、UCRT64 および MSYS2 なしの GNU を非�
 
 ## Installation
 
-[Releases](https://github.com/kazuki0824/recisdb-rs/releases) から使用する OS・CPU に合うファイルを取得してください。リリースごとに添付ファイルが異なるため、対象ページでファイル名と対応環境を確認してください。1.3.2 は 1.3.1 の公開失敗を解消したリリースです。
+[Releases](https://github.com/kazuki0824/recisdb-rs/releases) から、使用する OS・CPU に合うファイルを取得してください。添付ファイルはリリースごとに異なります。
 
 - Linux: Ubuntu 20.04 ベースでビルドした amd64 / arm64 の Debian パッケージ。DVB 対応を含みます。
-- Windows: MSVC 向け実行ファイル。使用する Windows の CPU アーキテクチャと BonDriver DLL のビット数を合わせてください。
+- Windows: MSVC 向け実行ファイル `recisdb-<target>.exe`。BonDriver を使う場合は、DLL と同じアーキテクチャ（x86 / x86_64 / arm64）の実行ファイルを選んでください。
 - macOS: Apple silicon (arm64) 向けの decode-only 実行ファイル。
-- RPM パッケージは現時点で提供していません。
 
-Debian / Ubuntu ではダウンロードしたファイル名を指定してインストールします。
+Debian / Ubuntu では、ダウンロードしたファイル名を指定してインストールします。以下は 1.3.2 の amd64 版の例です。
 
 ```bash
-# ダウンロードした .deb のファイル名を指定
-sudo apt install ./recisdb_*.deb
+sudo apt install ./recisdb_1.3.2-1_amd64.deb
 ```
 
-Windows は実行ファイルを任意のフォルダに配置し、macOS は実行権限を付けて使用します。通常のカードを使用したデコードには対応するカードリーダーとカードが必要です。Linux では PC/SC サービスの設定とデバイスのアクセス権も確認してください。
+Windows の使用例では、実行ファイルを `recisdb.exe` に改名し、PATH の通ったフォルダに配置しています。macOS では実行権限を付けてください。通常のカードを使用したデコードには対応するカードリーダーとカードが必要です。Linux では PC/SC サービスの設定とデバイスのアクセス権も確認してください。
 
 ---
 
@@ -98,13 +91,7 @@ Windows は実行ファイルを任意のフォルダに配置し、macOS は実
 
 ### General
 
-recisdb には、プラットフォームに応じて次のサブコマンドがあります。
-
-- Linux: `checksignal`, `tune`, `decode`
-- Windows: `checksignal`, `tune`, `decode`, `enumerate`
-- macOS: `decode`
-
-`recisdb checksignal` : チャンネルを選局し、信号レベル (dB) を確認します。
+`recisdb checksignal` はチャンネルを選局し、信号レベルを表示します。
 ```bash
 recisdb checksignal [OPTIONS] --device <CANONICAL_PATH> --channel <CHANNEL>
 ```  
@@ -243,7 +230,7 @@ Windows では、BonDriver のファイルパスと、BonDriver 上のチャン�
 > [!WARNING]  
 > **Windows (BonDriver) 対応は実験的なものであり、動作検証はあまり行われていません。**  
 > **このため、一部の BonDriver やチューナーでは正常に動作しない可能性があります。**  
-> `checksignal` は BonDriver の `GetSignalLevel()` を使用します。
+> `checksignal` が表示する信号レベルは BonDriver の `GetSignalLevel()` の戻り値で、単位はドライバに依存します。
 
 #### Examples
 
