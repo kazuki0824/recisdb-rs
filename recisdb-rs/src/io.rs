@@ -166,8 +166,13 @@ impl Future for AsyncInOutTriple {
             }
             _ => {
                 // pass through
+                if this.abort.load(Ordering::Relaxed) {
+                    ready!(Pin::new(&mut this.o).poll_flush(cx))?;
+                    return Poll::Ready(Ok(*this.amt));
+                }
+
                 let buffer = ready!(this.i.as_mut().poll_fill_buf(cx))?;
-                if buffer.is_empty() || this.abort.load(Ordering::Relaxed) {
+                if buffer.is_empty() {
                     ready!(Pin::new(&mut this.o).poll_flush(cx))?;
                     return Poll::Ready(Ok(*this.amt));
                 }
@@ -183,5 +188,52 @@ impl Future for AsyncInOutTriple {
                 Poll::Pending
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_executor::block_on;
+    use std::io::Read;
+
+    struct InterruptingReader {
+        abort: Arc<AtomicBool>,
+    }
+
+    impl Read for InterruptingReader {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            assert!(!self.abort.swap(true, Ordering::Relaxed));
+            buf[..4].copy_from_slice(&[1, 2, 3, 4]);
+            Ok(4)
+        }
+    }
+
+    fn pass_through(abort: Arc<AtomicBool>) -> AsyncInOutTriple {
+        let (progress_tx, _) = std::sync::mpsc::channel();
+        let input = InterruptingReader {
+            abort: Arc::clone(&abort),
+        };
+        AsyncInOutTriple {
+            i: Box::new(BufReader::new(AllowStdIo::new(input))),
+            o: AllowStdIo::new(Box::new(Vec::<u8>::new()) as Box<dyn Write>),
+            dec: RefCell::new(None),
+            amt: 0,
+            abandon_decoder: None,
+            abort,
+            progress_tx,
+        }
+    }
+
+    #[test]
+    fn pass_through_interruption_before_read_skips_input() {
+        let stream = pass_through(Arc::new(AtomicBool::new(true)));
+        assert_eq!(block_on(stream).unwrap(), 0);
+    }
+
+    #[test]
+    fn pass_through_interruption_during_read_preserves_bytes() {
+        let stream = pass_through(Arc::new(AtomicBool::new(false)));
+        assert_eq!(block_on(stream).unwrap(), 4);
     }
 }
