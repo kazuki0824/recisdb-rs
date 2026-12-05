@@ -177,13 +177,8 @@ impl Future for AsyncInOutTriple {
             }
             _ => {
                 // pass through
-                if this.abort.load(Ordering::Relaxed) {
-                    ready!(Pin::new(&mut this.o).poll_flush(cx))?;
-                    return Poll::Ready(Ok(StreamCompletion::Interrupted(*this.amt)));
-                }
-
                 let buffer = ready!(this.i.as_mut().poll_fill_buf(cx))?;
-                if buffer.is_empty() {
+                if buffer.is_empty() || this.abort.load(Ordering::Relaxed) {
                     ready!(Pin::new(&mut this.o).poll_flush(cx))?;
                     return Poll::Ready(Ok(if this.abort.load(Ordering::Relaxed) {
                         StreamCompletion::Interrupted(*this.amt)
