@@ -73,16 +73,12 @@ fn render_progress(
 
 fn finish_progress(pb: &ProgressBar, result: &StreamExitType) {
     match result {
-        StreamExitType::Success(bytes) => {
+        StreamExitType::Success(bytes) | StreamExitType::Interrupted(bytes) => {
             utils::progress(pb, *bytes);
-            pb.finish();
         }
-        StreamExitType::Interrupted(bytes) => {
-            utils::progress(pb, *bytes);
-            pb.abandon();
-        }
-        _ => pb.abandon(),
+        _ => {}
     }
+    pb.abandon();
 }
 
 #[cfg(test)]
