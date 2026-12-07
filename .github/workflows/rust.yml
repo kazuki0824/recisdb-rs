@@ -64,6 +64,29 @@ jobs:
         run: cargo test --workspace --verbose --no-default-features -F bg-static
         if: matrix.os == 'alpine:latest'
 
+  build-linux-crypto:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y build-essential clang cmake libpcsclite-dev pkg-config
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+      - name: Build with crypto
+        run: cargo build --locked --workspace --verbose --no-default-features -F recisdb/bg-runtime,recisdb/crypto
+      - name: Compile tests with crypto
+        run: cargo test --locked --workspace --verbose --no-default-features -F recisdb/bg-runtime,recisdb/crypto --no-run
+      # The public cryptography-00 reference omits the core round function.
+      - name: Test with crypto (non-blocking)
+        continue-on-error: true
+        run: cargo test --locked --workspace --verbose --no-default-features -F recisdb/bg-runtime,recisdb/crypto
+
   build-linux-arm64:
     runs-on: ubuntu-24.04-arm
     steps:
