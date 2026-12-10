@@ -288,7 +288,7 @@ jobs:
   release_macos_executable:
     if: github.event_name != 'pull_request'
     needs: validate
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Install dependencies
         run: brew install cmake
