@@ -72,7 +72,8 @@ fn prep_cmake(cx: TargetVar) -> cmake::Config {
         }
     }
 
-    // Statically link against libaribb25.so or aribb25.lib.
+    // Link the static archive before its native dependencies.
+    println!("cargo:rustc-link-lib=static=aribb25");
     let target = var("TARGET").unwrap_or_default();
     let target_env = cx.env.clone().take().unwrap_or_default();
     if target.ends_with("-gnullvm") || target.ends_with("-apple-darwin") {
@@ -80,8 +81,6 @@ fn prep_cmake(cx: TargetVar) -> cmake::Config {
     } else if target_env.contains("gnu") {
         println!("cargo:rustc-link-lib=dylib=stdc++");
     }
-    println!("cargo:rustc-link-lib=static=aribb25");
-
     #[cfg(not(debug_assertions))]
     cm.profile("Release");
     cm
@@ -107,13 +106,14 @@ fn main() {
         println!("cargo:rustc-link-search=native={}/lib64", res.display());
         println!("cargo:rustc-link-lib=dylib=winscard");
     } else if cx.os.as_deref() == Some("linux") {
-        if pc.probe("libpcsclite").is_err() {
-            panic!("libpcsclite not found.");
-        }
-        if pc.probe("libaribb25").is_err() || cfg!(feature = "prioritized_card_reader") {
+        if cfg!(feature = "prioritized_card_reader") || pc.probe("libaribb25").is_err() {
             let res = prep_cmake(cx).build();
             println!("cargo:rustc-link-search=native={}/lib", res.display());
             println!("cargo:rustc-link-search=native={}/lib64", res.display());
+        }
+        // Emit the PC/SC dependency after aribb25 so --as-needed retains it.
+        if pc.probe("libpcsclite").is_err() {
+            panic!("libpcsclite not found.");
         }
     } else if cx.os.as_deref() == Some("macos") {
         let res = prep_cmake(cx).build();
