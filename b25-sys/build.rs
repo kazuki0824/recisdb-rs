@@ -42,6 +42,8 @@ fn prep_cmake(cx: TargetVar) -> cmake::Config {
     }
 
     if cx.win {
+        // Keep the native TCHAR ABI consistent with the Rust bindings.
+        cm.define("USE_UNICODE", "ON");
         match (
             cx.env.clone().unwrap_or_default().contains("gnu"),
             cx.m_system,
