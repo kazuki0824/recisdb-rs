@@ -177,8 +177,12 @@ impl Future for AsyncInOutTriple {
             }
             _ => {
                 // pass through
-                let buffer = ready!(this.i.as_mut().poll_fill_buf(cx))?;
-                if buffer.is_empty() || this.abort.load(Ordering::Relaxed) {
+                let buffer = if this.abort.load(Ordering::Relaxed) {
+                    &[]
+                } else {
+                    ready!(this.i.as_mut().poll_fill_buf(cx))?
+                };
+                if buffer.is_empty() {
                     ready!(Pin::new(&mut this.o).poll_flush(cx))?;
                     return Poll::Ready(Ok(if this.abort.load(Ordering::Relaxed) {
                         StreamCompletion::Interrupted(*this.amt)
@@ -205,7 +209,17 @@ impl Future for AsyncInOutTriple {
 mod tests {
     use super::*;
     use futures_executor::block_on;
-    use std::io::Cursor;
+    use std::io::{Cursor, Read};
+
+    struct InterruptingReader(Arc<AtomicBool>);
+
+    impl Read for InterruptingReader {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            assert!(!self.0.swap(true, Ordering::Relaxed));
+            buf[..4].copy_from_slice(&[1, 2, 3, 4]);
+            Ok(4)
+        }
+    }
 
     fn pass_through(input: &[u8], interrupted: bool) -> AsyncInOutTriple {
         let (progress_tx, _) = std::sync::mpsc::channel();
@@ -229,8 +243,20 @@ mod tests {
 
     #[test]
     fn pass_through_signal_is_interrupted() {
-        let stream = pass_through(&[1, 2, 3, 4], true);
+        let mut stream = pass_through(&[], true);
+        stream.i = Box::new(BufReader::new(AllowStdIo::new(InterruptingReader(
+            Arc::clone(&stream.abort),
+        ))));
         assert_eq!(block_on(stream).unwrap(), StreamCompletion::Interrupted(0));
+    }
+
+    #[test]
+    fn pass_through_signal_during_read_writes_buffer() {
+        let mut stream = pass_through(&[], false);
+        stream.i = Box::new(BufReader::new(AllowStdIo::new(InterruptingReader(
+            Arc::clone(&stream.abort),
+        ))));
+        assert_eq!(block_on(stream).unwrap(), StreamCompletion::Interrupted(4));
     }
 
     #[test]
