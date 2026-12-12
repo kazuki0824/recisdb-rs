@@ -105,7 +105,10 @@ pub(crate) fn process_command(
                 warn!("--card {name} has no effect. Use `prioritized_card_reader` feature flag.");
 
                 #[cfg(feature = "prioritized_card_reader")]
-                b25_sys::set_card_reader_name(&name);
+                if !b25_sys::set_card_reader_name(&name) {
+                    error!("Failed to set card reader name: {name}");
+                    std::process::exit(1);
+                }
             }
 
             // Get channel
@@ -177,7 +180,10 @@ pub(crate) fn process_command(
                 warn!("--card {name} has no effect. Use `prioritized_card_reader` feature flag.");
 
                 #[cfg(feature = "prioritized_card_reader")]
-                b25_sys::set_card_reader_name(&name);
+                if !b25_sys::set_card_reader_name(&name) {
+                    error!("Failed to set card reader name: {name}");
+                    std::process::exit(1);
+                }
             }
 
             // in, out, dec

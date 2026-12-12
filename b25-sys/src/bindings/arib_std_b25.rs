@@ -381,11 +381,6 @@ const _: () = {
 unsafe extern "C" {
     pub fn create_b_cas_card() -> *mut B_CAS_CARD;
 }
-unsafe extern "C" {
-    pub fn override_card_reader_name_pattern(
-        name: *const ::std::os::raw::c_char,
-    ) -> ::std::os::raw::c_int;
-}
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct ARIB_STD_B25_BUFFER {

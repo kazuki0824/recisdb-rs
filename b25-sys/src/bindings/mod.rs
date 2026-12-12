@@ -13,10 +13,17 @@ mod error;
 #[cfg(feature = "block00cbc")]
 mod ffi;
 
+// libaribb25 takes const TCHAR *; build.rs fixes USE_UNICODE=ON on Windows.
+#[cfg(all(feature = "prioritized_card_reader", windows))]
+pub(crate) type CardReaderChar = u16;
+
+#[cfg(all(feature = "prioritized_card_reader", not(windows)))]
+pub(crate) type CardReaderChar = std::os::raw::c_char;
+
 extern "C" {
     #[cfg(feature = "prioritized_card_reader")]
     pub(crate) fn override_card_reader_name_pattern(
-        name: *const ::std::os::raw::c_char,
+        name: *const CardReaderChar,
     ) -> ::std::os::raw::c_int;
 }
 

@@ -20,9 +20,32 @@ pub fn set_keys(key0: Vec<u64>, key1: Vec<u64>) {
     KEY1.lock().unwrap().extend(key1);
 }
 
+#[cfg(all(feature = "prioritized_card_reader", not(windows)))]
+fn encode_card_reader_name(name: &str) -> Option<std::ffi::CString> {
+    std::ffi::CString::new(name).ok()
+}
+
+#[cfg(all(feature = "prioritized_card_reader", windows))]
+fn encode_card_reader_name(name: &str) -> Option<Vec<u16>> {
+    if name.contains('\0') {
+        return None;
+    }
+
+    Some(name.encode_utf16().chain(std::iter::once(0)).collect())
+}
+
+/// Set the card reader name before initializing a decoder.
+/// Returns false if the name is invalid or rejected by libaribb25.
 #[cfg(feature = "prioritized_card_reader")]
 pub fn set_card_reader_name(name: &str) -> bool {
-    unsafe { crate::bindings::override_card_reader_name_pattern(name.as_ptr() as *const _) == 0 }
+    let name = match encode_card_reader_name(name) {
+        Some(name) => name,
+        None => return false,
+    };
+
+    // SAFETY: The string has the target's TCHAR representation and is NUL-terminated.
+    // libaribb25 copies it into its own buffer before returning.
+    unsafe { crate::bindings::override_card_reader_name_pattern(name.as_ptr()) == 0 }
 }
 
 /// Decode ARIB-STD-B25 stream with libaribb25. Both `Read` and `Write` are implemented.
@@ -103,5 +126,51 @@ impl Write for StreamDecoder {
 
     fn flush(&mut self) -> std::io::Result<()> {
         self.inner.lock().unwrap().flush()
+    }
+}
+
+#[cfg(all(test, feature = "prioritized_card_reader"))]
+mod card_reader_tests {
+    use super::{encode_card_reader_name, set_card_reader_name};
+
+    #[test]
+    fn reader_name_encoding_matches_tchar() {
+        let ascii = encode_card_reader_name("ABC").unwrap();
+        let unicode = encode_card_reader_name("読取機😀").unwrap();
+
+        #[cfg(not(windows))]
+        {
+            assert_eq!(ascii.as_bytes_with_nul(), b"ABC\0");
+            assert_eq!(unicode.as_bytes_with_nul(), "読取機😀\0".as_bytes());
+        }
+        #[cfg(windows)]
+        {
+            assert_eq!(ascii, [65, 66, 67, 0]);
+            assert_eq!(unicode, [0x8aad, 0x53d6, 0x6a5f, 0xd83d, 0xde00, 0]);
+        }
+        assert!(encode_card_reader_name("reader\0suffix").is_none());
+    }
+
+    #[test]
+    fn native_setter_accepts_valid_names_and_rejects_invalid_lengths() {
+        // Keep all calls to the process-global C setter in one test.
+        assert!(set_card_reader_name("Alcor Micro AU9540 03 00"));
+        assert!(set_card_reader_name("読取機😀"));
+        assert!(!set_card_reader_name("reader\0suffix"));
+        assert!(!set_card_reader_name(""));
+        assert!(set_card_reader_name(&"a".repeat(1023)));
+        assert!(!set_card_reader_name(&"a".repeat(1024)));
+
+        // The native limit counts TCHAR units, not Unicode scalar values.
+        #[cfg(not(windows))]
+        {
+            assert!(set_card_reader_name(&"あ".repeat(341)));
+            assert!(!set_card_reader_name(&"あ".repeat(342)));
+        }
+        #[cfg(windows)]
+        {
+            assert!(set_card_reader_name(&"😀".repeat(511)));
+            assert!(!set_card_reader_name(&"😀".repeat(512)));
+        }
     }
 }
